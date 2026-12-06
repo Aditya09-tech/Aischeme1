@@ -34,7 +34,7 @@ except ImportError:  # pragma: no cover - allows graceful import if SDK not inst
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_GEMINI_MODEL = "gemini-4-hydrogen"
+DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
 _DEPRECATED_MODEL_PREFIXES = ("gemini-1.0", "gemini-1.5", "gemini-2.0", "gemini-2.5")
 
 LANGUAGE_NAMES: Dict[str, str] = {
