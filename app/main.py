@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from app.auth import Credentials, RegisterRequest, authenticated_user, login, logout, register
 from app.config import settings
 from app.schemas import (
     ChatRequest,
@@ -62,8 +63,25 @@ def health_check():
     }
 
 
+@app.post("/api/auth/register", status_code=201)
+def register_account(payload: RegisterRequest):
+    return register(payload)
+
+@app.post("/api/auth/login")
+def login_account(payload: Credentials):
+    return login(payload)
+
+@app.get("/api/auth/me")
+def get_account(user: dict = Depends(authenticated_user)):
+    return user
+
+@app.post("/api/auth/logout")
+def logout_account(result: dict = Depends(logout)):
+    return result
+
+
 @app.post("/api/search", response_model=SchemeSearchResponse)
-def search_schemes(payload: SchemeSearchRequest):
+def search_schemes(payload: SchemeSearchRequest, _user: dict = Depends(authenticated_user)):
     """Search schemes on the live web using parallel Gemini + Google Search agents."""
     return gemini_service.search_schemes_live(
         query=payload.query,
@@ -74,13 +92,13 @@ def search_schemes(payload: SchemeSearchRequest):
 
 
 @app.post("/api/match", response_model=SchemeSearchResponse)
-def match_eligibility(profile: UserProfile):
+def match_eligibility(profile: UserProfile, _user: dict = Depends(authenticated_user)):
     """Match a citizen's profile to schemes found live on the web (parallel agents)."""
     return gemini_service.match_eligibility_live(profile)
 
 
 @app.post("/api/chat", response_model=ChatResponse)
-def chat_schemes(payload: ChatRequest):
+def chat_schemes(payload: ChatRequest, _user: dict = Depends(authenticated_user)):
     """Multi-turn assistant; every answer is grounded with live Google Search."""
     return gemini_service.chat_about_schemes(
         message=payload.message,
