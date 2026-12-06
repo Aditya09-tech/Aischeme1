@@ -43,7 +43,7 @@ def _interaction(schemes: List[dict], cites: List[tuple[str, str]], interp: str 
     ann = [SimpleNamespace(type="url_citation", title=t, url=u) for t, u in cites]
     return SimpleNamespace(
         id="int_1",
-        steps=[SimpleNamespace(type="model_output", content=[SimpleNamespace(type="text", text=text, annotations=ann)])],
+        steps=[SimpleNamespace(type="google_search_call"), SimpleNamespace(type="google_search_result"), SimpleNamespace(type="model_output", content=[SimpleNamespace(type="text", text=text, annotations=ann)])],
     )
 
 
@@ -51,7 +51,7 @@ def _chat_interaction(text: str, cites=()) -> Any:
     ann = [SimpleNamespace(type="url_citation", title=t, url=u) for t, u in cites]
     return SimpleNamespace(
         id="chat_1",
-        steps=[SimpleNamespace(type="model_output", content=[SimpleNamespace(type="text", text=text, annotations=ann)])],
+        steps=[SimpleNamespace(type="google_search_call"), SimpleNamespace(type="google_search_result"), SimpleNamespace(type="model_output", content=[SimpleNamespace(type="text", text=text, annotations=ann)])],
     )
 
 
@@ -136,7 +136,7 @@ def test_merge_ranks_by_agent_agreement_and_survives_partial_failure(monkeypatch
         if "Central" in kw["input"] or "Central" in kw["system_instruction"]:
             pass
         return _interaction(
-            [_scheme("Common Scheme"), _scheme(f"Unique {n}")],
+            [_scheme("Common Scheme", official_url=f"https://example.gov.in/{n}"), _scheme(f"Unique {n}", official_url=f"https://example.gov.in/{n}")],
             [("src", f"https://example.gov.in/{n}")],
         )
 
@@ -170,7 +170,7 @@ def test_match_uses_profile_and_parallel_agents(monkeypatch):
     fake = _inject(
         monkeypatch,
         lambda kw: _interaction(
-            [_scheme("Post Matric", why_you_qualify="Income below limit", match_confidence="High")],
+            [_scheme("Post Matric", official_url="https://scholarships.gov.in/", why_you_qualify="Income below limit", match_confidence="High")],
             [("NSP", "https://scholarships.gov.in/")],
         ),
     )
@@ -249,3 +249,37 @@ def test_vercel_entrypoint_and_assets():
         assert browser.get("/").status_code == 200
         assert browser.get("/static/css/auth.css").status_code == 200
         assert browser.get("/static/js/auth.js").status_code == 200
+
+
+def test_fake_citations_without_actual_tool_use_are_rejected(monkeypatch):
+    def handler(kw):
+        result = _interaction([_scheme("Fake Scheme")], [("Portal", "https://pmkisan.gov.in/")])
+        result.steps = result.steps[2:]
+        return result
+    _inject(monkeypatch, handler)
+    r = client.post("/api/search", json={"query": "scholarship"})
+    assert r.status_code == 502
+    assert "no actual Google Search" in r.json()["detail"]
+
+
+def test_per_scheme_sources_and_unverified_urls(monkeypatch):
+    _inject(monkeypatch, lambda kw: _interaction([
+        _scheme("Supported"), _scheme("Unverified", official_url="https://fake.gov.in/nonexistent"),
+        _scheme("Lookalike", official_url="https://pmkisan.gov.in.example.com/")
+    ], [("Official", "https://pmkisan.gov.in/"), ("Fake", "https://pmkisan.gov.in.example.com/")]))
+    r = client.post("/api/search", json={"query": "farmer"})
+    assert r.status_code == 200
+    assert [x["name"] for x in r.json()["schemes"]] == ["Supported"]
+    assert r.json()["schemes"][0]["sources"] == [{"title": "Official", "url": "https://pmkisan.gov.in/"}]
+
+
+def test_repeat_search_always_researches(monkeypatch):
+    fake = _inject(monkeypatch, lambda kw: _interaction([_scheme("PM Kisan")], [("Portal", "https://pmkisan.gov.in/")]))
+    for _ in range(2):
+        assert client.post("/api/search", json={"query": "farmer"}).status_code == 200
+    assert len(fake.interactions.calls) == 8
+
+
+def test_chat_without_grounding_is_rejected(monkeypatch):
+    _inject(monkeypatch, lambda kw: _chat_interaction("Unsupported answer"))
+    assert client.post("/api/chat", json={"message": "hi"}).status_code == 502

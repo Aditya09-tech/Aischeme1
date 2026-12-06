@@ -1,7 +1,6 @@
 # YojanaAI — Live Indian Government Scheme Finder
 
-Every scheme shown comes from the **live web**. There is no stored scheme list: each search, category
-click, eligibility match and chat answer is produced by **Gemini with Google Search grounding**.
+Every scheme shown comes from the **live web**. There is no stored scheme list: each search, eligibility match and chat answer is produced by **Gemini with Google Search grounding**.
 
 ## How it works
 
@@ -9,10 +8,10 @@ click, eligibility match and chat answer is produced by **Gemini with Google Sea
 2. The server starts **4 Gemini agents in parallel**, each with its own search angle
    (search: central ministries · state portals · myscheme.gov.in / india.gov.in · open & newly launched;
    match: central · state · occupation/category · income/social-category/age).
-3. Every agent must use Google Search. An agent whose answer has **no web citations is discarded**.
+3. Every agent must execute Google Search and return grounding citations. Every displayed scheme needs an exact matching official `.gov.in` or `.nic.in` URL in the tool-returned citations. Unmatched entries are discarded.
 4. Results are merged and de-duplicated; schemes found by more than one agent rank first.
-   The page shows the schemes, the source links Google returned and "N/4 agents".
-5. If a search fails (no key, quota, network) the page shows the real error. It never substitutes stored data.
+   The page shows the schemes, per-scheme official source links and the number of successful parallel agents.
+5. If a search fails (no key, quota, network) the page shows the real error. It never substitutes stored data or cached search results. Input text / eligibility details are search criteria, not information sources. Results are AI summaries of live web evidence; always check the cited page for accuracy.
 
 ## Run it
 

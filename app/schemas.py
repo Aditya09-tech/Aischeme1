@@ -40,6 +40,13 @@ class UserProfile(BaseModel):
     )
 
 
+class SourceCitation(BaseModel):
+    """Verified web citation returned by Gemini Google Search grounding."""
+
+    title: str
+    url: str
+
+
 class SchemeItem(BaseModel):
     """Structured representation of a government scheme card and details."""
 
@@ -62,13 +69,7 @@ class SchemeItem(BaseModel):
         description="e.g., Open Year-Round, Deadline: 31 Dec 2026, Check Portal"
     )
     is_urgent_deadline: bool = False
-
-
-class SourceCitation(BaseModel):
-    """Verified web citation returned by Gemini Google Search grounding."""
-
-    title: str
-    url: str
+    sources: List[SourceCitation] = Field(default_factory=list)
 
 
 class SchemeSearchRequest(BaseModel):

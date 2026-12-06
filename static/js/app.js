@@ -10,7 +10,6 @@ import { getChatStarters, getExamplePrompts, t } from "./i18n.js";
 const STORAGE_KEYS = {
   theme: "yojanaai_theme",
   lang: "yojanaai_lang",
-  docsPrefix: "yojanaai_docs_",
 };
 
 const INDIAN_STATES = [
@@ -70,7 +69,7 @@ const state = {
   searchQuery: "",
   errorMessage: "",
   requestSeq: 0,
-  cache: new Map(),
+  hasSearched: false,
   viewMode: "catalog", // "catalog" | "search" | "match"
   displayedSchemes: [],
   activeSources: [],
@@ -262,32 +261,6 @@ function renderSourcePills(sources = []) {
 }
 
 /* ==========================================================================
-   Document Checklist LocalStorage Persistence
-   ========================================================================== */
-function getDocStorageKey(schemeId) {
-  return `${STORAGE_KEYS.docsPrefix}${schemeId}`;
-}
-
-function loadCheckedDocs(schemeId) {
-  try {
-    const raw = localStorage.getItem(getDocStorageKey(schemeId));
-    if (!raw) return new Set();
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? new Set(parsed) : new Set();
-  } catch {
-    return new Set();
-  }
-}
-
-function saveCheckedDocs(schemeId, checkedSet) {
-  try {
-    localStorage.setItem(getDocStorageKey(schemeId), JSON.stringify([...checkedSet]));
-  } catch {
-    // Ignore storage quota errors
-  }
-}
-
-/* ==========================================================================
    Theme & Internationalization
    ========================================================================== */
 function applyTheme(theme) {
@@ -421,6 +394,7 @@ function showError(message) {
 async function runLiveSearch(query) {
   const trimmed = (query || "").trim();
   state.searchQuery = trimmed;
+  state.hasSearched = true;
   els.clearSearchBtn.classList.toggle("hidden", !trimmed);
 
   const params = {
@@ -429,21 +403,19 @@ async function runLiveSearch(query) {
     state: state.selectedState,
     language: state.lang,
   };
-  const cacheKey = JSON.stringify(params);
   const seq = ++state.requestSeq;
 
   state.errorMessage = "";
+  state.activeSources = [];
+  state.agentInfo = "";
+  els.resultsContextBanner.classList.add("hidden");
   setLoading(true);
   els.catalogCountText.textContent = t(state.lang, "search.liveSearching");
   els.searchSubmitBtn.disabled = true;
   els.searchSubmitBtn.querySelector("span").textContent = t(state.lang, "search.searching");
 
   try {
-    let res = state.cache.get(cacheKey);
-    if (!res) {
-      res = await searchSchemes(params);
-      if (res.schemes && res.schemes.length) state.cache.set(cacheKey, res);
-    }
+    const res = await searchSchemes(params);
     if (seq !== state.requestSeq) return; // a newer search superseded this one
 
     state.viewMode = trimmed ? "search" : "catalog";
@@ -480,7 +452,7 @@ function runSearch(query) {
 }
 
 function renderResultsBanner() {
-  if (state.errorMessage) {
+  if (!state.hasSearched || state.errorMessage) {
     els.resultsContextBanner.classList.add("hidden");
     return;
   }
@@ -493,7 +465,7 @@ function renderResultsBanner() {
     state.viewMode === "match"
       ? t(state.lang, "results.matchTitle")
       : t(state.lang, "results.searchTitle");
-  els.resultsBannerSubtitle.textContent = state.bannerSubtitle;
+  els.resultsBannerSubtitle.textContent = [state.bannerSubtitle, state.agentInfo].filter(Boolean).join(" · ");
 
   if (state.activeSources.length > 0) {
     els.resultsSourcesBar.classList.remove("hidden");
@@ -505,6 +477,11 @@ function renderResultsBanner() {
 }
 
 function renderSchemeCards() {
+  if (!state.hasSearched) {
+    els.catalogCountText.textContent = t(state.lang, "search.startHint");
+    els.emptyState.classList.add("hidden");
+    return;
+  }
   const count = state.displayedSchemes.length;
   els.catalogCountText.textContent = state.errorMessage
     ? ""
@@ -569,7 +546,7 @@ function renderSchemeCards() {
           <div class="card-badges">
             <span class="badge ${levelClass}">${escapeHtml(levelLabel)}</span>
             <span class="badge badge-category">${escapeHtml(catLabel)}</span>
-            <span class="badge badge-deadline ${urgentClass}">${urgentDot}${escapeHtml(scheme.deadline_status || "Open Year-Round")}</span>
+            <span class="badge badge-deadline ${urgentClass}">${urgentDot}${escapeHtml(scheme.deadline_status || "Check Portal")}</span>
             ${confidenceBadge}
           </div>
 
@@ -582,6 +559,7 @@ function renderSchemeCards() {
 
           <ul class="scheme-benefits">${benefitsHtml}</ul>
 
+          <div class="sources-list">${renderSourcePills(scheme.sources)}</div>
           <div class="card-footer">
             <button type="button" class="btn btn-outline btn-sm js-view-details" data-scheme-index="${idx}">
               ${escapeHtml(t(state.lang, "card.viewDetails"))}
@@ -632,7 +610,7 @@ function renderDetailDrawer(scheme) {
   els.drawerBadges.innerHTML = `
     <span class="badge ${levelClass}">${escapeHtml(levelLabel)}</span>
     <span class="badge badge-category">${escapeHtml(catLabel)}</span>
-    <span class="badge badge-deadline ${urgentClass}">${urgentDot}${escapeHtml(scheme.deadline_status || "Open Year-Round")}</span>
+    <span class="badge badge-deadline ${urgentClass}">${urgentDot}${escapeHtml(scheme.deadline_status || "Check Portal")}</span>
     ${confidenceHtml}
   `;
 
@@ -641,10 +619,6 @@ function renderDetailDrawer(scheme) {
   els.drawerApplyLink.href = sanitizeUrl(scheme.official_url);
 
   const docs = Array.isArray(scheme.required_documents) ? scheme.required_documents : [];
-  const checkedSet = loadCheckedDocs(scheme.id);
-  const totalDocs = docs.length;
-  const doneDocs = docs.filter((doc, i) => checkedSet.has(doc) || checkedSet.has(String(i))).length;
-  const pct = totalDocs > 0 ? Math.round((doneDocs / totalDocs) * 100) : 0;
 
   const qualifySection = scheme.why_you_qualify
     ? `<div class="qualify-box">
@@ -656,17 +630,7 @@ function renderDetailDrawer(scheme) {
   const benefitsHtml = (scheme.benefits || []).map((b) => `<li>${escapeHtml(b)}</li>`).join("");
   const eligibilityHtml = (scheme.eligibility_criteria || []).map((c) => `<li>${escapeHtml(c)}</li>`).join("");
 
-  const checklistHtml = docs
-    .map((doc, idx) => {
-      const isChecked = checkedSet.has(doc) || checkedSet.has(String(idx));
-      return `
-        <label class="checklist-item ${isChecked ? "checked" : ""}">
-          <input type="checkbox" class="js-doc-checkbox" data-doc-label="${escapeHtml(doc)}" ${isChecked ? "checked" : ""} />
-          <span>${escapeHtml(doc)}</span>
-        </label>
-      `;
-    })
-    .join("");
+  const documentsHtml = docs.map(doc => `<li>${escapeHtml(doc)}</li>`).join("");
 
   const stepsHtml = (scheme.application_steps || [])
     .map(
@@ -679,9 +643,7 @@ function renderDetailDrawer(scheme) {
     )
     .join("");
 
-  const drawerSources = Array.isArray(scheme.sources) && scheme.sources.length > 0
-    ? scheme.sources
-    : state.activeSources;
+  const drawerSources = Array.isArray(scheme.sources) ? scheme.sources : [];
 
   const sourcesSection =
     drawerSources && drawerSources.length > 0
@@ -708,17 +670,9 @@ function renderDetailDrawer(scheme) {
       <ul class="drawer-list">${eligibilityHtml}</ul>
     </div>
 
-    <div class="checklist-card">
+    <div>
       <h3 class="drawer-section-title">${escapeHtml(t(state.lang, "drawer.documents"))}</h3>
-      <div class="checklist-progress-meta">
-        <span id="checklistProgressText">${escapeHtml(t(state.lang, "drawer.docsProgress", { done: doneDocs, total: totalDocs, pct }))}</span>
-      </div>
-      <div class="checklist-progress-bar">
-        <div id="checklistProgressFill" class="checklist-progress-fill" style="width: ${pct}%"></div>
-      </div>
-      <div class="checklist-items" id="checklistItemsList">
-        ${checklistHtml}
-      </div>
+      <ul class="drawer-list">${documentsHtml}</ul>
     </div>
 
     <div>
@@ -728,38 +682,6 @@ function renderDetailDrawer(scheme) {
 
     ${sourcesSection}
   `;
-}
-
-function handleChecklistToggle(checkboxEl) {
-  const scheme = state.activeDrawerScheme;
-  if (!scheme) return;
-
-  const docs = Array.isArray(scheme.required_documents) ? scheme.required_documents : [];
-  const checkedSet = new Set();
-
-  els.drawerBody.querySelectorAll(".js-doc-checkbox").forEach((input) => {
-    const labelEl = input.closest(".checklist-item");
-    if (input.checked) {
-      checkedSet.add(input.dataset.docLabel);
-      labelEl?.classList.add("checked");
-    } else {
-      labelEl?.classList.remove("checked");
-    }
-  });
-
-  saveCheckedDocs(scheme.id, checkedSet);
-
-  const total = docs.length;
-  const done = checkedSet.size;
-  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
-  const progressText = document.getElementById("checklistProgressText");
-  const progressFill = document.getElementById("checklistProgressFill");
-  if (progressText) {
-    progressText.textContent = t(state.lang, "drawer.docsProgress", { done, total, pct });
-  }
-  if (progressFill) {
-    progressFill.style.width = `${pct}%`;
-  }
 }
 
 /* ==========================================================================
@@ -889,9 +811,11 @@ async function submitEligibilityWizard() {
   els.wizardSubmitBtn.querySelector("span").textContent = t(state.lang, "wizard.matching");
 
   state.errorMessage = "";
-  state.requestSeq += 1;
+  state.hasSearched = true;
+  const seq = ++state.requestSeq;
   try {
     const res = await matchEligibility(profilePayload);
+    if (seq !== state.requestSeq) return;
     state.viewMode = "match";
 
     state.displayedSchemes = res.schemes || [];
@@ -1176,11 +1100,6 @@ function wireEvents() {
   els.closeDetailDrawerBtn.addEventListener("click", closeDetailDrawer);
   els.detailDrawerBackdrop.addEventListener("click", (e) => {
     if (e.target === els.detailDrawerBackdrop) closeDetailDrawer();
-  });
-  els.drawerBody.addEventListener("change", (e) => {
-    if (e.target.classList.contains("js-doc-checkbox")) {
-      handleChecklistToggle(e.target);
-    }
   });
   els.drawerAskAiBtn.addEventListener("click", () => {
     if (state.activeDrawerScheme) {

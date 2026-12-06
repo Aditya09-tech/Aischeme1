@@ -7,6 +7,7 @@ async function requestJson(url, options = {}) {
   const token = getToken();
   if (!token && url !== "/api/health") throw new Error("Please sign in to continue.");
   const response = await fetch(url, {
+    cache: "no-store",
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: "Bearer " + token } : {}),
