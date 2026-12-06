@@ -80,3 +80,12 @@ pip install -r requirements-dev.txt && python -m pytest
 Tests use a mocked Gemini client (they check parallel execution, citation requirement, merge/dedupe, errors).
 
 Always confirm eligibility and deadlines on the official portal before applying.
+
+
+## New: Login and account security
+
+Registration, sign-in and sign-out use salted scrypt password hashes and SQLite-backed bearer sessions. Gemini API routes are protected. Sessions expire after 7 days. The browser uses sessionStorage, not cookies, for this MVP.
+
+**IMPORTANT:** A .env file was previously tracked in the public repository. Revoke any real key in that file and generate a fresh one. Removing a file on a branch does not erase Git history. Set the new GEMINI_API_KEY using a local untracked .env (copy .env.example), or the deployment secret manager. Never place an API key in a frontend file.
+
+For production, use HTTPS, email verification, password reset, persistent storage (AUTH_DB_PATH), distributed rate limiting, and preferably HttpOnly Secure cookies. Do not deploy as a public multi-user production service without these upgrades.
