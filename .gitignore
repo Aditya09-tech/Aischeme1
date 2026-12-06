@@ -19,3 +19,7 @@ __pycache__/
 .DS_Store
 Thumbs.db
 data/
+
+.vercel/
+.env.*
+!.env.example

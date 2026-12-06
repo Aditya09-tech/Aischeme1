@@ -253,7 +253,7 @@ class GeminiSchemeService:
         api_key = self._resolve_api_key()
         if _is_placeholder_key(api_key):
             raise LiveSearchError(
-                "GEMINI_API_KEY is not configured. Add your key to the .env file and restart the server.",
+                "GEMINI_API_KEY is not configured. Set it in your server environment (Vercel Settings or local .env) and restart or redeploy.",
                 status_code=503,
             )
         if genai is None:

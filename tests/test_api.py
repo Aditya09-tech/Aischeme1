@@ -14,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app, gemini_service
+from app import auth
 
 client = TestClient(app)
 
@@ -72,7 +73,11 @@ class _Client:
 
 
 @pytest.fixture(autouse=True)
-def _reset(monkeypatch: pytest.MonkeyPatch):
+def _reset(monkeypatch: pytest.MonkeyPatch, tmp_path):
+    monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("POSTGRES_URL", raising=False)
+    monkeypatch.setattr(auth, "DB_PATH", tmp_path / "users.db")
     monkeypatch.setattr(gemini_service, "_injected_client", None)
     monkeypatch.setenv("GEMINI_API_KEY", "")
     email = "test-" + uuid.uuid4().hex + "@example.com"
@@ -223,3 +228,24 @@ def test_login_logout():
     assert client.get("/api/auth/me", headers={"Authorization": "Bearer " + token}).status_code == 200
     assert client.post("/api/auth/logout", headers={"Authorization": "Bearer " + token}).status_code == 200
     assert client.get("/api/auth/me", headers={"Authorization": "Bearer " + token}).status_code == 401
+
+
+def test_vercel_missing_database_fails_cleanly(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    r = client.post("/api/auth/login", json={"email": "test@example.com", "password": "Password123!"})
+    assert r.status_code == 503
+    assert "DATABASE_URL" in r.json()["detail"]
+
+
+def test_duplicate_email():
+    payload = {"name": "Test User", "email": "duplicate@example.com", "password": "Password123!"}
+    assert client.post("/api/auth/register", json=payload).status_code == 201
+    assert client.post("/api/auth/register", json=payload).status_code == 409
+
+
+def test_vercel_entrypoint_and_assets():
+    from app.index import app as vercel_app
+    with TestClient(vercel_app) as browser:
+        assert browser.get("/").status_code == 200
+        assert browser.get("/static/css/auth.css").status_code == 200
+        assert browser.get("/static/js/auth.js").status_code == 200

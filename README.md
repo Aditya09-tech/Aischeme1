@@ -31,42 +31,23 @@ searching the web.
 | Variable | Default | Meaning |
 |---|---|---|
 | `GEMINI_API_KEY` | – | required |
-| `GEMINI_MODEL` | `gemini-4-hydrogen` | model used by all agents |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | model used by all agents |
 | `PARALLEL_AGENTS` | `4` | agents per search (1–4) |
 | `GEMINI_TIMEOUT_MS` | `90000` | per-request timeout |
 
 Your key needs Google Search grounding available (quota / billing) or every search will fail with a clear message.
 
-## Deploy to Google Cloud Run
+## Deploy to Vercel
 
-The API key is read from the `GEMINI_API_KEY` environment variable. Keep it in
-Google Secret Manager; do not add it to this repository, a Docker image, or
-GitHub source. If a key has been shared publicly or in chat, revoke it and
-create a replacement before deploying.
+1. Import this GitHub repository (or upload the extracted source via GitHub) at https://vercel.com/new. Select the branch containing this version.
+2. Choose the FastAPI framework preset, use the repository root, and leave build/install commands at their defaults. Python 3.12 is selected by `.python-version`.
+3. In the Vercel project, connect a PostgreSQL database via the Marketplace (for example Neon). Use a pooled TLS connection string in `DATABASE_URL` (or `POSTGRES_URL`). Vercel's local filesystem is not persistent: cloud login never falls back to SQLite. Tables are created on the first authentication request.
+4. Under Settings → Environment Variables, set `GEMINI_API_KEY` to a fresh private key, `GEMINI_MODEL` to `gemini-3.8-flash` (or a supported Interactions model), and `DATABASE_URL` to the connection string. Choose Production and Preview as appropriate. Never put these secrets in Git or frontend JavaScript.
+5. Deploy (or redeploy after setting variables). Test `/api/health`, register an account, sign out, sign back in, and try a search. Confirm the account survives a redeployment.
 
-1. Enable the Cloud Run and Secret Manager APIs in your Google Cloud project.
-2. In Secret Manager, create a secret named `gemini-api-key` and add your new
-   Gemini API key as its value.
-3. Ensure the Cloud Run runtime service account has permission to access that
-   secret (the Secret Manager Secret Accessor role).
-4. From this directory, deploy the app and bind the secret:
+The FastAPI entrypoint is `app/index.py`. `vercel.json` selects the framework and includes the static files. Fluid Compute should be enabled for the 300-second request ceiling. No Cloud Run setup is required. Gemini and database usage may have provider quotas or costs. Test privately before public launch; add distributed rate limiting, verification and recovery before accepting public users.
 
-```bash
-gcloud run deploy yojanaai --source . --region YOUR_REGION --allow-unauthenticated --set-secrets GEMINI_API_KEY=gemini-api-key:latest
-```
-
-`--allow-unauthenticated` makes the API publicly callable; monitor Cloud Run
-and Gemini usage to avoid unexpected charges or quota exhaustion.
-
-Cloud Run provides the `PORT` environment variable; the included `Dockerfile`
-uses it to start Uvicorn. The `.dockerignore` excludes local environment files
-and development-only files from the build context.
-
-## Publish on GitHub
-
-Push the source to [Aditya09-tech/AiSchemeFinder](https://github.com/Aditya09-tech/AiSchemeFinder).
-The `.env` file is git-ignored. Configure the `GEMINI_API_KEY` secret in
-Secret Manager for Cloud Run rather than storing it in the GitHub repository.
+You can still run locally with `python -m uvicorn app.main:app --port 8000`. Without a database URL, local accounts are stored in SQLite; these accounts are **not** migrated to the new PostgreSQL database automatically.
 
 ## API
 
@@ -84,8 +65,8 @@ Always confirm eligibility and deadlines on the official portal before applying.
 
 ## New: Login and account security
 
-Registration, sign-in and sign-out use salted scrypt password hashes and SQLite-backed bearer sessions. Gemini API routes are protected. Sessions expire after 7 days. The browser uses sessionStorage, not cookies, for this MVP.
+Registration, sign-in and sign-out use salted scrypt password hashes and database-backed bearer sessions (SQLite locally, PostgreSQL on Vercel). Gemini API routes are protected. Sessions expire after 7 days. The browser uses sessionStorage, not cookies, for this MVP.
 
 **IMPORTANT:** A .env file was previously tracked in the public repository. Revoke any real key in that file and generate a fresh one. Removing a file on a branch does not erase Git history. Set the new GEMINI_API_KEY using a local untracked .env (copy .env.example), or the deployment secret manager. Never place an API key in a frontend file.
 
-For production, use HTTPS, email verification, password reset, persistent storage (AUTH_DB_PATH), distributed rate limiting, and preferably HttpOnly Secure cookies. Do not deploy as a public multi-user production service without these upgrades.
+For production, use HTTPS, email verification, password reset, persistent PostgreSQL storage (DATABASE_URL), distributed rate limiting, and preferably HttpOnly Secure cookies. Do not deploy as a public multi-user production service without these upgrades.
