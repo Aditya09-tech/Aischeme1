@@ -1,3 +1,4 @@
+import { initAuth } from "./auth.js";
 import {
   chatWithAI,
   getHealth,
@@ -1287,8 +1288,9 @@ async function init() {
   wireEvents();
   applyLanguage(state.lang);
 
+  await initAuth();
   await fetchHealthStatus();
-  await loadCatalogSchemes();
+  // Scheme searches run only on authenticated user action.
 }
 
 init();
