@@ -4,12 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>YojanaAI — Indian Government Scheme Finder</title>
-  <meta name="description" content="Discover Central and State Indian Government welfare schemes, scholarships, subsidies, and loans with AI-powered eligibility matching and verified .gov.in sources." />
+  <meta name="description" content="Discover Central and State Indian Government welfare schemes, scholarships, subsidies, and loans with AI-powered eligibility matching and live government sources." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Crect width='36' height='36' rx='10' fill='%23312E81'/%3E%3Ccircle cx='18' cy='18' r='8.5' fill='none' stroke='%23fff' stroke-width='2'/%3E%3Ccircle cx='18' cy='18' r='2.5' fill='%2334D399'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/static/css/styles.css" />
+  <link rel="stylesheet" href="/static/css/auth.css" />
 </head>
 <body>
   <!-- Sticky Glassmorphic Navbar -->
@@ -90,7 +91,7 @@
       <div class="container hero-container">
         <div class="hero-badge">
           <span class="badge-dot" aria-hidden="true"></span>
-          <span data-i18n="hero.badge">Verified .gov.in &amp; .nic.in Portal Links + Gemini Grounding</span>
+          <span data-i18n="hero.badge">Live web search · Official government sources</span>
         </div>
 
         <h1 class="hero-title" data-i18n="hero.title">Find the Right Government Scheme for Your Future</h1>
@@ -159,7 +160,7 @@
               <h2 id="resultsBannerTitle" class="results-banner-title"></h2>
               <p id="resultsBannerSubtitle" class="results-banner-subtitle"></p>
             </div>
-            <button id="resetResultsBtn" type="button" class="btn btn-ghost btn-sm" data-i18n="results.reset">Reset to All Schemes</button>
+            <button id="resetResultsBtn" type="button" class="btn btn-ghost btn-sm" data-i18n="results.reset">Search Again</button>
           </div>
           <div id="resultsSourcesBar" class="sources-bar hidden">
             <span class="sources-label" data-i18n="common.sources">Official Sources:</span>
@@ -170,8 +171,8 @@
         <!-- Section Header -->
         <div class="section-header">
           <div>
-            <h2 id="catalogHeading" class="section-title" data-i18n="catalog.heading">Browse Government Schemes</h2>
-            <p id="catalogCountText" class="section-meta"></p>
+            <h2 id="catalogHeading" class="section-title" data-i18n="catalog.heading">Live Government Scheme Results</h2>
+            <p id="catalogCountText" class="section-meta">Search to discover current schemes directly from government websites. No stored scheme catalog.</p>
           </div>
           <div class="section-actions">
             <button id="openWizardBannerBtn" type="button" class="btn btn-emerald btn-sm">
@@ -211,7 +212,7 @@
           <h3 class="empty-title" data-i18n="empty.title">No matching schemes found</h3>
           <p class="empty-desc" data-i18n="empty.description">Try broadening your search terms, selecting "All India", or searching with different words.</p>
           <div class="empty-actions">
-            <button id="emptyResetBtn" type="button" class="btn btn-primary btn-sm" data-i18n="empty.resetBtn">Show All Schemes</button>
+            <button id="emptyResetBtn" type="button" class="btn btn-primary btn-sm" data-i18n="empty.resetBtn">Search the Web</button>
             <button id="emptyAskAiBtn" type="button" class="btn btn-outline btn-sm" data-i18n="empty.askAiBtn">Ask AI Assistant</button>
           </div>
         </div>
@@ -418,7 +419,7 @@
           <span data-i18n="drawer.askAi">Ask AI about this scheme</span>
         </button>
         <a id="drawerApplyLink" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-emerald">
-          <span data-i18n="drawer.applyOfficial">Apply on Official Portal</span>
+          <span data-i18n="drawer.applyOfficial">Open Official Source</span>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
             <polyline points="15 3 21 3 21 9" />

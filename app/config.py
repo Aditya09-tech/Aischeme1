@@ -21,8 +21,8 @@ class Settings:
         default_factory=lambda: os.getenv("GEMINI_API_KEY", "").strip()
     )
     gemini_model: str = field(
-        default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").strip()
-        or "gemini-4-hydrogen"
+        default_factory=lambda: os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip()
+        or "gemini-3.8-flash"
     )
     port: int = field(
         default_factory=lambda: int(os.getenv("PORT", "8000").strip() or "8000")
@@ -43,8 +43,8 @@ class Settings:
         load_dotenv(BASE_DIR / ".env", override=False)
         self.gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
         self.gemini_model = (
-            os.getenv("GEMINI_MODEL", "gemini-4-hydrogen").strip()
-            or "gemini-4-hydrogen"
+            os.getenv("GEMINI_MODEL", "gemini-3.8-flash").strip()
+            or "gemini-3.8-flash"
         )
         self.port = int(os.getenv("PORT", "8000"))
 

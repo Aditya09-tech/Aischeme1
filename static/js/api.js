@@ -1,16 +1,22 @@
+import { getToken, clearSession } from "./auth.js";
 /**
  * YojanaAI — Backend REST API Client
  */
 
 async function requestJson(url, options = {}) {
+  const token = getToken();
+  if (!token && url !== "/api/health") throw new Error("Please sign in to continue.");
   const response = await fetch(url, {
+    cache: "no-store",
     headers: {
       "Content-Type": "application/json",
+      ...(token ? { Authorization: "Bearer " + token } : {}),
       ...(options.headers || {}),
     },
     ...options,
   });
 
+  if (response.status === 401) clearSession();
   if (!response.ok) {
     let detail = `HTTP ${response.status}`;
     try {

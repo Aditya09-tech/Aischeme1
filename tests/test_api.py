@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+import uuid
 from types import SimpleNamespace
 from typing import Any, Callable, List
 
@@ -13,6 +14,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app, gemini_service
+from app import auth
 
 client = TestClient(app)
 
@@ -41,7 +43,7 @@ def _interaction(schemes: List[dict], cites: List[tuple[str, str]], interp: str 
     ann = [SimpleNamespace(type="url_citation", title=t, url=u) for t, u in cites]
     return SimpleNamespace(
         id="int_1",
-        steps=[SimpleNamespace(type="model_output", content=[SimpleNamespace(type="text", text=text, annotations=ann)])],
+        steps=[SimpleNamespace(type="google_search_call"), SimpleNamespace(type="google_search_result"), SimpleNamespace(type="model_output", content=[SimpleNamespace(type="text", text=text, annotations=ann)])],
     )
 
 
@@ -49,7 +51,7 @@ def _chat_interaction(text: str, cites=()) -> Any:
     ann = [SimpleNamespace(type="url_citation", title=t, url=u) for t, u in cites]
     return SimpleNamespace(
         id="chat_1",
-        steps=[SimpleNamespace(type="model_output", content=[SimpleNamespace(type="text", text=text, annotations=ann)])],
+        steps=[SimpleNamespace(type="google_search_call"), SimpleNamespace(type="google_search_result"), SimpleNamespace(type="model_output", content=[SimpleNamespace(type="text", text=text, annotations=ann)])],
     )
 
 
@@ -71,10 +73,19 @@ class _Client:
 
 
 @pytest.fixture(autouse=True)
-def _reset(monkeypatch: pytest.MonkeyPatch):
+def _reset(monkeypatch: pytest.MonkeyPatch, tmp_path):
+    monkeypatch.delenv("VERCEL", raising=False)
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("POSTGRES_URL", raising=False)
+    monkeypatch.setattr(auth, "DB_PATH", tmp_path / "users.db")
     monkeypatch.setattr(gemini_service, "_injected_client", None)
     monkeypatch.setenv("GEMINI_API_KEY", "")
+    email = "test-" + uuid.uuid4().hex + "@example.com"
+    r = client.post("/api/auth/register", json={"name": "Test User", "email": email, "password": "TestPass123!"})
+    assert r.status_code == 201
+    client.headers["Authorization"] = "Bearer " + r.json()["access_token"]
     yield
+    client.headers.pop("Authorization", None)
 
 
 def _inject(monkeypatch, handler) -> _Client:
@@ -125,7 +136,7 @@ def test_merge_ranks_by_agent_agreement_and_survives_partial_failure(monkeypatch
         if "Central" in kw["input"] or "Central" in kw["system_instruction"]:
             pass
         return _interaction(
-            [_scheme("Common Scheme"), _scheme(f"Unique {n}")],
+            [_scheme("Common Scheme", official_url=f"https://example.gov.in/{n}"), _scheme(f"Unique {n}", official_url=f"https://example.gov.in/{n}")],
             [("src", f"https://example.gov.in/{n}")],
         )
 
@@ -159,7 +170,7 @@ def test_match_uses_profile_and_parallel_agents(monkeypatch):
     fake = _inject(
         monkeypatch,
         lambda kw: _interaction(
-            [_scheme("Post Matric", why_you_qualify="Income below limit", match_confidence="High")],
+            [_scheme("Post Matric", official_url="https://scholarships.gov.in/", why_you_qualify="Income below limit", match_confidence="High")],
             [("NSP", "https://scholarships.gov.in/")],
         ),
     )
@@ -196,3 +207,79 @@ def test_chat_error_surfaces_instead_of_canned_text(monkeypatch):
     _inject(monkeypatch, handler)
     r = client.post("/api/chat", json={"message": "hi"})
     assert r.status_code == 503
+
+
+def test_anonymous_requests_denied():
+    with TestClient(app) as guest:
+        assert guest.post("/api/search", json={"query": "farmer"}).status_code == 401
+        assert guest.post("/api/chat", json={"message": "hi"}).status_code == 401
+
+
+def test_login_logout():
+    email = "login-" + uuid.uuid4().hex + "@example.com"
+    created = client.post("/api/auth/register", json={"name": "New User", "email": email, "password": "Password123!"})
+    assert created.status_code == 201
+    assert "password" not in created.json()["user"]
+    invalid = client.post("/api/auth/login", json={"email": email, "password": "Incorrect123!"})
+    assert invalid.status_code == 401
+    logged_in = client.post("/api/auth/login", json={"email": email, "password": "Password123!"})
+    assert logged_in.status_code == 200
+    token = logged_in.json()["access_token"]
+    assert client.get("/api/auth/me", headers={"Authorization": "Bearer " + token}).status_code == 200
+    assert client.post("/api/auth/logout", headers={"Authorization": "Bearer " + token}).status_code == 200
+    assert client.get("/api/auth/me", headers={"Authorization": "Bearer " + token}).status_code == 401
+
+
+def test_vercel_missing_database_fails_cleanly(monkeypatch):
+    monkeypatch.setenv("VERCEL", "1")
+    r = client.post("/api/auth/login", json={"email": "test@example.com", "password": "Password123!"})
+    assert r.status_code == 503
+    assert "DATABASE_URL" in r.json()["detail"]
+
+
+def test_duplicate_email():
+    payload = {"name": "Test User", "email": "duplicate@example.com", "password": "Password123!"}
+    assert client.post("/api/auth/register", json=payload).status_code == 201
+    assert client.post("/api/auth/register", json=payload).status_code == 409
+
+
+def test_vercel_entrypoint_and_assets():
+    from app.index import app as vercel_app
+    with TestClient(vercel_app) as browser:
+        assert browser.get("/").status_code == 200
+        assert browser.get("/static/css/auth.css").status_code == 200
+        assert browser.get("/static/js/auth.js").status_code == 200
+
+
+def test_fake_citations_without_actual_tool_use_are_rejected(monkeypatch):
+    def handler(kw):
+        result = _interaction([_scheme("Fake Scheme")], [("Portal", "https://pmkisan.gov.in/")])
+        result.steps = result.steps[2:]
+        return result
+    _inject(monkeypatch, handler)
+    r = client.post("/api/search", json={"query": "scholarship"})
+    assert r.status_code == 502
+    assert "no actual Google Search" in r.json()["detail"]
+
+
+def test_per_scheme_sources_and_unverified_urls(monkeypatch):
+    _inject(monkeypatch, lambda kw: _interaction([
+        _scheme("Supported"), _scheme("Unverified", official_url="https://fake.gov.in/nonexistent"),
+        _scheme("Lookalike", official_url="https://pmkisan.gov.in.example.com/")
+    ], [("Official", "https://pmkisan.gov.in/"), ("Fake", "https://pmkisan.gov.in.example.com/")]))
+    r = client.post("/api/search", json={"query": "farmer"})
+    assert r.status_code == 200
+    assert [x["name"] for x in r.json()["schemes"]] == ["Supported"]
+    assert r.json()["schemes"][0]["sources"] == [{"title": "Official", "url": "https://pmkisan.gov.in/"}]
+
+
+def test_repeat_search_always_researches(monkeypatch):
+    fake = _inject(monkeypatch, lambda kw: _interaction([_scheme("PM Kisan")], [("Portal", "https://pmkisan.gov.in/")]))
+    for _ in range(2):
+        assert client.post("/api/search", json={"query": "farmer"}).status_code == 200
+    assert len(fake.interactions.calls) == 8
+
+
+def test_chat_without_grounding_is_rejected(monkeypatch):
+    _inject(monkeypatch, lambda kw: _chat_interaction("Unsupported answer"))
+    assert client.post("/api/chat", json={"message": "hi"}).status_code == 502

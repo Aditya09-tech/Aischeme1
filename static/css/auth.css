@@ -1,0 +1,37 @@
+/* Modern authentication and navigation polish */
+body.auth-locked{overflow:hidden}
+.auth-overlay{position:fixed;inset:0;z-index:9999;background:#07172b;display:grid;place-items:center;padding:20px;font-family:"Plus Jakarta Sans",system-ui,sans-serif}
+.auth-overlay.is-hidden{display:none}
+.auth-shell{width:min(1080px,100%);min-height:630px;display:grid;grid-template-columns:1fr 0.92fr;background:white;border-radius:26px;overflow:hidden;box-shadow:0 32px 110px #0006}
+.auth-story{position:relative;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;padding:55px;background:radial-gradient(circle at 70% 34%,#3c85ac 0%,transparent 46%),linear-gradient(135deg,#112e51,#0b3549 68%,#116454);color:#fff}
+.auth-eyebrow{position:absolute;top:42px;left:48px;font-size:11px;font-weight:800;letter-spacing:2px;color:#b5f6d6}
+.auth-orb{position:absolute;top:70px;left:50%;transform:translateX(-50%);height:290px;width:290px;border:1px solid #ffffff30;border-radius:50%;display:grid;place-items:center;font-size:170px;color:#74eab6;filter:drop-shadow(0 0 45px #7be0b099)}
+.auth-orb:before,.auth-orb:after{content:"";position:absolute;inset:30px;border:1px dashed #ffffff42;border-radius:50%}
+.auth-orb:after{inset:-30px;border-style:solid;border-color:#ffffff20}
+.auth-story h1{position:relative;font-size:clamp(34px,3.5vw,50px);line-height:1.15;letter-spacing:-2px;margin:0 0 20px;font-weight:800}
+.auth-story h1 em{font-style:normal;color:#76edb9}
+.auth-story p{position:relative;color:#cfdae5;line-height:1.8;max-width:380px;margin:0 0 45px}
+.auth-story-foot{font-size:10px;font-weight:800;letter-spacing:2px;color:#9fcbce}
+.auth-pane{padding:50px 54px;display:flex;flex-direction:column;justify-content:center}
+.auth-brand{font-family:"Space Grotesk",sans-serif;font-size:25px;font-weight:800;color:#12263a;margin-bottom:45px}
+.auth-brand span:last-child{color:#009d78}
+.auth-brand-symbol{display:inline-grid;place-items:center;width:37px;height:37px;background:#0d3a49;color:#7cf4be;border-radius:11px;margin-right:6px}
+.auth-kicker{font-size:10px;font-weight:800;letter-spacing:2px;color:#079775}
+.auth-pane h2{color:#102335;font-size:32px;letter-spacing:-1.2px;margin:10px 0 7px}
+.auth-pane p{color:#718093;font-size:13px;line-height:1.7}
+.auth-switch{display:flex;padding:4px;background:#f0f4f7;border-radius:12px;margin:22px 0 23px;gap:4px}
+.auth-switch button{flex:1;padding:11px;border:0;border-radius:9px;background:transparent;color:#697b8c;font-weight:700;cursor:pointer}
+.auth-switch button.selected{background:#fff;color:#0b3950;box-shadow:0 2px 10px #1233}
+#authForm{display:flex;flex-direction:column}
+#authNameWrap{display:flex;flex-direction:column}
+#authNameWrap[hidden]{display:none}
+#authForm label{font-size:12px;font-weight:800;color:#314052;margin:12px 0 7px}
+#authForm input{height:47px;border:1px solid #dce4ec;border-radius:10px;padding:0 14px;font:inherit;color:#10293b;background:#fff}
+#authForm input:focus{outline:3px solid #a3e9d677;border-color:#11a47f}
+.auth-error{min-height:20px!important;color:#ba2644!important;margin:10px 0!important}
+.auth-cta{background:#08785f;border:0;border-radius:11px;color:white;height:49px;padding:0 17px;display:flex;align-items:center;justify-content:space-between;font:inherit;font-weight:800;cursor:pointer}
+.auth-cta:hover{background:#005a49}.auth-cta:disabled{opacity:.6}
+.auth-note{font-size:11px!important;margin-top:18px!important}
+.account-slot{display:flex;align-items:center;gap:10px;font-size:12px;font-weight:800;color:inherit}
+.account-slot button{border:1px solid #b4c8d1;border-radius:30px;padding:8px 12px;background:transparent;color:inherit;font-weight:700;cursor:pointer}
+@media(max-width:790px){.auth-shell{grid-template-columns:1fr;max-width:480px;min-height:0}.auth-story{min-height:170px;padding:25px 28px}.auth-story h1{font-size:25px;margin:44px 0 8px;letter-spacing:-.8px}.auth-story p,.auth-story-foot,.auth-orb{display:none}.auth-eyebrow{top:20px;left:28px;font-size:9px}.auth-pane{padding:28px}.auth-brand{margin-bottom:17px}.auth-pane h2{font-size:27px}.account-slot span{display:none}}
