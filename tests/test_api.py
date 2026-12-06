@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import threading
 import time
+import uuid
 from types import SimpleNamespace
 from typing import Any, Callable, List
 
@@ -74,7 +75,12 @@ class _Client:
 def _reset(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(gemini_service, "_injected_client", None)
     monkeypatch.setenv("GEMINI_API_KEY", "")
+    email = "test-" + uuid.uuid4().hex + "@example.com"
+    r = client.post("/api/auth/register", json={"name": "Test User", "email": email, "password": "TestPass123!"})
+    assert r.status_code == 201
+    client.headers["Authorization"] = "Bearer " + r.json()["access_token"]
     yield
+    client.headers.pop("Authorization", None)
 
 
 def _inject(monkeypatch, handler) -> _Client:
@@ -196,3 +202,24 @@ def test_chat_error_surfaces_instead_of_canned_text(monkeypatch):
     _inject(monkeypatch, handler)
     r = client.post("/api/chat", json={"message": "hi"})
     assert r.status_code == 503
+
+
+def test_anonymous_requests_denied():
+    with TestClient(app) as guest:
+        assert guest.post("/api/search", json={"query": "farmer"}).status_code == 401
+        assert guest.post("/api/chat", json={"message": "hi"}).status_code == 401
+
+
+def test_login_logout():
+    email = "login-" + uuid.uuid4().hex + "@example.com"
+    created = client.post("/api/auth/register", json={"name": "New User", "email": email, "password": "Password123!"})
+    assert created.status_code == 201
+    assert "password" not in created.json()["user"]
+    invalid = client.post("/api/auth/login", json={"email": email, "password": "Incorrect123!"})
+    assert invalid.status_code == 401
+    logged_in = client.post("/api/auth/login", json={"email": email, "password": "Password123!"})
+    assert logged_in.status_code == 200
+    token = logged_in.json()["access_token"]
+    assert client.get("/api/auth/me", headers={"Authorization": "Bearer " + token}).status_code == 200
+    assert client.post("/api/auth/logout", headers={"Authorization": "Bearer " + token}).status_code == 200
+    assert client.get("/api/auth/me", headers={"Authorization": "Bearer " + token}).status_code == 401
